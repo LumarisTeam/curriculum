@@ -338,7 +338,8 @@ class _PbReader {
     if (length < 0 || _offset + length > _bytes.length) {
       throw FormatException('长度前缀 $length 超出剩余字节数 ${_bytes.length - _offset}。');
     }
-    final slice = _bytes.sublist(_offset, _offset + length);
+    // 视图而非拷贝：嵌套消息会逐层切片，拷贝等于把整份索引复制三遍。
+    final slice = Uint8List.sublistView(_bytes, _offset, _offset + length);
     _offset += length;
     return slice;
   }

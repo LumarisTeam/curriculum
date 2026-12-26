@@ -1,6 +1,6 @@
 # curriculum × shiguang_warehouse 多学校适配接入计划
 
-> 目标：让 `ios_club_app` 的「课表导入」覆盖 `shiguang_warehouse` 当前收录的 266 所学校（271 个条目、300 个适配器），并把主要领域逻辑沉淀到 `curriculum`。
+> 目标：让 `ios_club_app` 的「课表导入」覆盖 `shiguang_warehouse` 当前收录的 288 所学校（293 个条目、324 个适配器），并把主要领域逻辑沉淀到 `curriculum`。
 >
 > 非目标：成绩、考试、电费、饭卡等校园服务；这些不在适配仓库的能力范围内。
 
@@ -13,7 +13,7 @@
 - [x] **P4 作息与周次**：导入作息安装到 `TimeService`；自定义时间课程映射到最近节次并保留原始 `HH:mm`；学期周次用导入配置兜底；iOS 小组件快照使用导入校区与学期。
 - [ ] **P5 加固与发布**：镜像、离线兜底、灰度、文档。
 
-当前测试：`dart test test/warehouse`（45 个）、`flutter test test/unit/warehouse_course_mapper_test.dart test/unit/time_service_imported_test.dart`（8 个）。
+当前测试：`dart test test/warehouse`（50 个）、`flutter test test/unit/warehouse_course_mapper_test.dart test/unit/time_service_imported_test.dart`（8 个）。
 
 ---
 
@@ -23,11 +23,11 @@
 |---|---|
 | `curriculum` | 纯 Dart HTML 解析库；3 个内置 Dart 适配器（标准表格 / 正方 / 西建大）+ 启发式兜底 |
 | `ios_club_app` | 已依赖 `curriculum`，但导入页只抓 `document.documentElement.outerHTML` |
-| 学校列表 | 来自 App 自家 `/api/v1/schools`，`School` 模型绑定 API 功能，不适合承载 266 所仅支持课表导入的学校 |
+| 学校列表 | 来自 App 自家 `/api/v1/schools`，`School` 模型绑定 API 功能，不适合承载 288 所仅支持课表导入的学校 |
 | 作息/周次 | `TimeService` 硬编码西建大的草堂/雁塔作息；周次来自西建大 API |
-| `shiguang_warehouse` | 本地已 clone；271 个资源目录、289 个 JS 文件、索引 300 个适配器；MIT 协议 |
+| `shiguang_warehouse` | 本地已 clone；293 个资源目录、311 个 JS 文件、索引 324 个适配器；MIT 协议 |
 
-结论：**不要**把 300 个 JS 适配器逐个翻译成 Dart，也**不要**继续靠静态 HTML 解析。多数适配器需要复用 WebView 里的登录态、Cookie 和同源 `fetch`，因此正确做法是复用拾光的 JS 适配器，在 WebView 内执行。
+结论：**不要**把 324 个 JS 适配器逐个翻译成 Dart，也**不要**继续靠静态 HTML 解析。多数适配器需要复用 WebView 里的登录态、Cookie 和同源 `fetch`，因此正确做法是复用拾光的 JS 适配器，在 WebView 内执行。
 
 但 JS 的**执行**必须由宿主完成；`curriculum` 保持纯 Dart，负责除执行外的全部领域逻辑。这是本计划的核心边界。
 
@@ -193,7 +193,7 @@ class WarehouseCatalog {
 class WarehouseRegistry {
   WarehouseRegistry(this.catalog);
 
-  List<WarehouseSchool> get schools;              // 271
+  List<WarehouseSchool> get schools;              // 293
   List<WarehouseSchool> search(String query);     // 名称 / 首字母 / adapterName
   List<WarehouseSchool> byCategory(WarehouseCategory c);
   List<WarehouseAdapter> adaptersForSchool(String schoolId);
@@ -201,7 +201,7 @@ class WarehouseRegistry {
 }
 ```
 
-排序与 App 保持一致：`initial.toUpperCase() + name`。多适配器学校（24 个）由 UI 让用户选择。
+排序与 App 保持一致：`initial.toUpperCase() + name`。多适配器学校（27 个）由 UI 让用户选择。
 
 ### 4.5 Bridge 协议
 
@@ -233,6 +233,7 @@ class WarehouseRegistry {
 - `showSingleSelection.itemsJsonString` 本身也是 JSON 字符串。
 - 回调用 `window._shiguangNativeCallback(callbackId, success, resultLiteral)`；字符串结果必须 JSON 编码，`null` 直接写 `null`。
 - `showPrompt` 的 `validatorJsFunction` 需要由会话调用宿主 `evaluateJavascript` 执行，返回非空字符串即校验失败。
+- 启动脚本对齐上游 `wrapAdapterScript`：源码在 IIFE 沙箱内执行，同步异常转为 toast；`showPrompt` 的校验函数会在弹窗前提升到 `window`，宿主仍按函数名在全局执行即可。
 - shim 默认使用 `window.shiguangBridgeNative.postMessage`；`webview_flutter` 的 `JavaScriptChannel` 正好提供这个入口。保留 `webkit.messageHandlers` / `cefQuery` 分支便于未来桌面端。
 
 ### 4.6 导入会话状态机
@@ -365,8 +366,8 @@ final result = await session.completed;
 
 新增 `lib/features/education/services/warehouse_repo_service.dart`：
 
-- 索引：`https://raw.githubusercontent.com/XingHeYuZhuan/shiguang_warehouse/index-pb-release/school_index.pb`
-- 资源：`https://github.com/XingHeYuZhuan/shiguang_warehouse/archive/refs/heads/main.zip`（约 3 MB）
+- 索引：`https://raw.githubusercontent.com/ShiGuangSchedule/shiguang_warehouse/index-pb-release/school_index.pb`
+- 资源：`https://github.com/ShiGuangSchedule/shiguang_warehouse/archive/refs/heads/main.zip`（约 3 MB）
 - 备用镜像：Gitee / 自建后端；建议后端代理并提供 JSON 版本，规避 GitHub 访问问题。
 - 缓存目录：`ApplicationSupport/warehouse/{versionId}/`；保留上一版用于回滚。
 - 启动时版本检查；失败时使用缓存；首次安装可内置一份快照或至少 4 个通用适配器。
@@ -403,9 +404,9 @@ final result = await session.completed;
 
 - 导入入口分两类：
   - 「本校服务」：现有后端 API 学校；
-  - 「课表导入」：271 个仓库条目。
+  - 「课表导入」：293 个仓库条目。
 - 学校列表支持名称 / 拼音首字母 / 适配器名搜索，按本科/专科、研究生、通用工具筛选。
-- 多适配器学校（24 个）进入二级选择，展示 `adapterName`、`description`、`maintainer`。
+- 多适配器学校（27 个）进入二级选择，展示 `adapterName`、`description`、`maintainer`。
 - 导入成功后展示诊断摘要：适配器 id、课程数、作息条数、warning 数。
 
 ### 5.5 平台配置
@@ -421,7 +422,7 @@ final result = await session.completed;
 | 阶段 | 工作内容 | 产出 | 验收 | 估算 |
 |---|---|---|---|---|
 | **P0 契约与夹具** | 从拾光提取 shim/协议；录制 3 类适配器的消息序列（XAUAT 树维、CQU、正方通用）；确定公开 API | `test/fixtures/warehouse/*`；协议文档 | 用夹具可重放完整导入 | 2 天 |
-| **P1 索引与模型** | PB 解码、Catalog/Registry、搜索/筛选、诊断 | `warehouse.dart` 可解析 271 校 / 300 适配器 | 单测覆盖计数、类别、搜索、重复 id、未知枚举 | 3 天 |
+| **P1 索引与模型** | PB 解码、Catalog/Registry、搜索/筛选、诊断 | `warehouse.dart` 可解析 293 校 / 324 适配器 | 单测覆盖计数、类别、搜索、重复 id、未知枚举 | 3 天 |
 | **P2 导入会话** | Bridge 编解码、shim、ImportSession、Host、Decoder | 纯 Dart 下可模拟完整导入 | 夹具重放产出 `CourseImportResult`，与拾光线格式一致 | 4 天 |
 | **P3 App 接入** | 仓库同步、WebView、Host 实现、导入页 | iOS/Android 真机可导入 | XAUAT + CQU + 正方通用 3 校通过 | 3 天 |
 | **P4 作息与周次** | `TimeSlot` 落库、`TimeService` 动态表、`CourseConfig`、自定义时间、存储隔离 | 外校课表时间/周次正确 | 节次时间、当前周、提醒均正确 | 4 天 |
@@ -435,7 +436,7 @@ final result = await session.completed;
 
 ### 7.1 curriculum 单元测试
 
-- **Catalog**：用仓库真实 `school_index.pb` 断言 271 校、300 适配器、类别分布；协议版本；重复 id；未知类别。
+- **Catalog**：用仓库真实 `school_index.pb` 断言 293 校、324 适配器、类别分布；协议版本；重复 id；未知类别。
 - **Registry**：搜索（中文、首字母、adapterName）、类别筛选、多适配器学校。
 - **Bridge**：消息编解码、payload 二次解码、回调脚本转义（含引号/换行/中文）、非法 JSON。
 - **ImportSession**：用 FakeHost 重放：
@@ -463,7 +464,7 @@ final result = await session.completed;
 - 青果 / URP（通用）
 - 一个多适配器学校（如中山大学、中国科学技术大学）
 
-不追求 266 校全覆盖；用线上诊断 + 用户反馈逐步收敛。
+不追求 288 校全覆盖；用线上诊断 + 用户反馈逐步收敛。
 
 ---
 
@@ -486,7 +487,7 @@ final result = await session.completed;
 ## 9. 工作区与依赖
 
 - 本地开发：`../shiguang_warehouse` 已存在，`tool/warehouse/validate.dart` 通过 `--warehouse /path/to/shiguang_warehouse` 读取。
-- CI：checkout `XingHeYuZhuan/shiguang_warehouse` 固定 commit，用于夹具与校验；不要把整仓 JS 提交进 `curriculum`。
+- CI：checkout `ShiGuangSchedule/shiguang_warehouse` 固定 commit，用于夹具与校验；不要把整仓 JS 提交进 `curriculum`。
 - `curriculum` 运行时依赖保持只有 `html`；`yaml` 仅作为 `dev_dependency` 供 `tool/` 使用。
 
 ---
@@ -502,15 +503,17 @@ final result = await session.completed;
 
 ## 附：当前仓库数据快照
 
-- 索引条目：271
-- 真实学校：266
+截至 2026-12-26，仓库 `5dfe2f4`，索引 `TIME_20261226103625_382`。
+
+- 索引条目：293
+- 真实学校：288（其中湖北经济学院 `HBUE` 已登记但尚无适配器，不进入可见列表）
 - 通用工具条目：5（通用工具与服务、正方通用、超星通用、青果通用、URP 通用）
-- 适配器总数：300（本科/专科 276、研究生 16、通用工具 8）
-- 本地 JS 文件：289
-- 使用 `saveImportedCourses` / `notifyTaskCompletion` 的适配器：289 / 289
-- 使用 `savePresetTimeSlots`：274
-- 使用 `saveCourseConfig`：233
-- 使用 `showSingleSelection`：225
-- 使用 `showAlert`：240
-- 使用 `showPrompt`：83
-- 使用 `saveComboSchedule`：8
+- 适配器总数：324（本科/专科 300、研究生 16、通用工具 8）
+- 本地 JS 文件：311
+- 使用 `saveImportedCourses` / `notifyTaskCompletion` 的适配器：311 / 311
+- 使用 `savePresetTimeSlots`：297
+- 使用 `saveCourseConfig`：255
+- 使用 `showSingleSelection`：246
+- 使用 `showAlert`：262
+- 使用 `showPrompt`：84
+- 使用 `saveComboSchedule`：10

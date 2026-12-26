@@ -15,12 +15,14 @@ void main() {
       catalog = WarehouseCatalog.fromPbBytes(bytes);
     });
 
-    test('解析出 271 个条目、300 个适配器', () {
+    test('解析出 293 个条目、324 个适配器', () {
       expect(catalog.protocolVersion, 2);
       expect(catalog.versionId, startsWith('TIME_'));
-      expect(catalog.schools, hasLength(271));
-      expect(catalog.adapterCount, 300);
-      expect(catalog.visibleSchools, hasLength(271));
+      expect(catalog.schools, hasLength(293));
+      expect(catalog.adapterCount, 324);
+      // HBUE 已登记但尚无适配器，因此不进入可见列表。
+      expect(catalog.schoolById('HBUE')!.adapters, isEmpty);
+      expect(catalog.visibleSchools, hasLength(292));
       expect(catalog.warnings, isEmpty);
     });
 
@@ -29,7 +31,7 @@ void main() {
       expect(adapters.where((a) => a.category == WarehouseCategory.generalTool), hasLength(8));
       expect(
         adapters.where((a) => a.category == WarehouseCategory.bachelorAndAssociate),
-        hasLength(276),
+        hasLength(300),
       );
       expect(adapters.where((a) => a.category == WarehouseCategory.postgraduate), hasLength(16));
     });
@@ -44,13 +46,13 @@ void main() {
         schools.where(
           (s) => s.adapters.any((a) => a.category == WarehouseCategory.bachelorAndAssociate),
         ),
-        hasLength(260),
+        hasLength(281),
       );
       expect(
         schools.where((s) => s.adapters.any((a) => a.category == WarehouseCategory.postgraduate)),
         hasLength(16),
       );
-      expect(schools.where((s) => s.adapters.length > 1), hasLength(24));
+      expect(schools.where((s) => s.adapters.length > 1), hasLength(27));
     });
 
     test('可以按 id 查找学校和适配器', () {
@@ -182,6 +184,33 @@ void main() {
         ]),
       );
     });
+  });
+
+  test('按 id 查找：精确匹配优先于忽略大小写，冲突时取第一条', () {
+    WarehouseSchool school(String id, String name) => WarehouseSchool(
+      id: id,
+      name: name,
+      initial: '',
+      resourceFolder: id,
+      adapters: <WarehouseAdapter>[
+        WarehouseAdapter(
+          adapterId: '${id}_01',
+          schoolId: id,
+          adapterName: name,
+          category: WarehouseCategory.bachelorAndAssociate,
+          assetJsPath: 'a.js',
+        ),
+      ],
+    );
+    final catalog = WarehouseCatalog(
+      protocolVersion: 2,
+      versionId: 'T',
+      schools: <WarehouseSchool>[school('Foo', '一'), school('foo', '二'), school('foo', '三')],
+    );
+    expect(catalog.schoolById(' foo ')!.name, '二');
+    expect(catalog.schoolById('FOO')!.name, '一');
+    expect(catalog.adapterById('foo_01')!.adapterName, '二');
+    expect(catalog.adapterById('FOO_01')!.adapterName, '一');
   });
 
   group('JSON 索引', () {

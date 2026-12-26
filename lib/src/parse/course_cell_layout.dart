@@ -539,7 +539,7 @@ class ParenthesizedClauseLayout extends CourseCellLayout {
       for (final (start, end) in removals.reversed) {
         rest = rest.replaceRange(start, end, ' ');
       }
-      rest = rest.replaceAll(RegExp(r'\s+'), ' ').trim();
+      rest = rest.replaceAll(_whitespaceRun, ' ').trim();
       if (rest.isEmpty) continue;
       if (skipLinePattern?.hasMatch(rest) ?? false) continue;
       free.add(rest);
@@ -582,7 +582,7 @@ class ParenthesizedClauseLayout extends CourseCellLayout {
   /// 只在最后一段确实**像上课地点**时才拆，否则原样返回——课程名里带空格的情况
   /// 虽然少见，但误拆的代价比不拆大。
   List<String> _splitSingleLine(String line) {
-    final parts = line.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final parts = line.split(_whitespaceRun).where((p) => p.isNotEmpty).toList();
     if (parts.length < 2) return <String>[line];
     final last = parts.last;
     if (heuristics.score(last, CourseField.position) < 0.5) {
@@ -591,6 +591,8 @@ class ParenthesizedClauseLayout extends CourseCellLayout {
     return <String>[parts.sublist(0, parts.length - 1).join(' '), last];
   }
 }
+
+final RegExp _whitespaceRun = RegExp(r'\s+');
 
 /// 匹配半角括号子句，允许一层嵌套，例如 `(1~16周(单))`。
 ///

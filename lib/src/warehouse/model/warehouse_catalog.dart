@@ -56,45 +56,51 @@ class WarehouseCatalog {
   bool get isNotEmpty => schools.isNotEmpty;
 
   /// 适配器总数。
-  int get adapterCount => schools.fold(0, (sum, school) => sum + school.adapters.length);
+  late final int adapterCount = schools.fold(0, (sum, school) => sum + school.adapters.length);
 
   /// App 学校列表会展示的条目。
   ///
   /// 只排除「所有适配器都是未知类别」的条目；协议扩展出新的可见类别时，
   /// 需要同步更新 [WarehouseAdapter.isVisible]。
-  List<WarehouseSchool> get visibleSchools =>
-      List<WarehouseSchool>.unmodifiable(schools.where((school) => school.isVisible));
+  late final List<WarehouseSchool> visibleSchools = List<WarehouseSchool>.unmodifiable(
+    schools.where((school) => school.isVisible),
+  );
+
+  // 查找表惰性构建；id 冲突时保留第一条，与按顺序查找的结果一致。
+  late final Map<String, WarehouseSchool> _schoolsById = _firstWins(schools, (s) => s.id);
+  late final Map<String, WarehouseSchool> _schoolsByLowerId = _firstWins(
+    schools,
+    (s) => s.id.toLowerCase(),
+  );
+  late final Map<String, WarehouseAdapter> _adaptersById = _firstWins(
+    schools.expand((s) => s.adapters),
+    (a) => a.adapterId,
+  );
+  late final Map<String, WarehouseAdapter> _adaptersByLowerId = _firstWins(
+    schools.expand((s) => s.adapters),
+    (a) => a.adapterId.toLowerCase(),
+  );
+
+  static Map<String, T> _firstWins<T>(Iterable<T> items, String Function(T) keyOf) {
+    final map = <String, T>{};
+    for (final item in items) {
+      map.putIfAbsent(keyOf(item), () => item);
+    }
+    return map;
+  }
 
   /// 按 id 查找学校；先精确匹配，再忽略大小写匹配。
   WarehouseSchool? schoolById(String id) {
     final needle = id.trim();
     if (needle.isEmpty) return null;
-    for (final school in schools) {
-      if (school.id == needle) return school;
-    }
-    final lower = needle.toLowerCase();
-    for (final school in schools) {
-      if (school.id.toLowerCase() == lower) return school;
-    }
-    return null;
+    return _schoolsById[needle] ?? _schoolsByLowerId[needle.toLowerCase()];
   }
 
   /// 按 id 查找适配器；先精确匹配，再忽略大小写匹配。
   WarehouseAdapter? adapterById(String adapterId) {
     final needle = adapterId.trim();
     if (needle.isEmpty) return null;
-    for (final school in schools) {
-      for (final adapter in school.adapters) {
-        if (adapter.adapterId == needle) return adapter;
-      }
-    }
-    final lower = needle.toLowerCase();
-    for (final school in schools) {
-      for (final adapter in school.adapters) {
-        if (adapter.adapterId.toLowerCase() == lower) return adapter;
-      }
-    }
-    return null;
+    return _adaptersById[needle] ?? _adaptersByLowerId[needle.toLowerCase()];
   }
 
   /// 某个学校下的全部适配器；学校不存在时返回空列表。

@@ -68,6 +68,9 @@ class WeekPattern {
 /// "所有周"的同义词。
 const List<String> _allSynonyms = <String>['每周', '全周', '全学期', '整学期', '全部周', '所有周'];
 
+/// [_allSynonyms] 中每个词都至少含其中一个字，用来快速跳过普通周次。
+final RegExp _synonymHint = RegExp('[每全整所]');
+
 /// 需要剔除的周次单位。
 const List<String> _weekUnits = <String>['星期', '礼拜', '周'];
 
@@ -82,6 +85,21 @@ final RegExp _rangeToken = RegExp(r'^(\d+)-(\d+)$');
 
 /// 单点 token：`3`。
 final RegExp _singleToken = RegExp(r'^\d+$');
+
+/// 归一化后残留的括号。
+final RegExp _bracketChars = RegExp(r'[()\[\]{}]');
+
+/// 结尾的 `W` / `w` 单位。
+final RegExp _trailingW = RegExp(r'[Ww]$');
+
+/// 去掉装饰后的周次主体。
+final RegExp _weekBody = RegExp(r'^[\d,\-]+$');
+
+/// 归一化后的周次字段可能包含的全部字符。
+///
+/// 只要出现别的字符，剥离装饰后也不可能匹配 [_weekBody]，[looksLikeWeeks] 可以
+/// 直接返回，不必逐个词替换。
+final RegExp _weekVocabulary = RegExp(r'^[\d,\-()\[\]{}第周星期礼拜单双每全学整部所有]+$');
 
 /// 单个子句允许展开的最大周次，防止 `1-99999` 这类输入撑爆内存。
 ///
@@ -120,41 +138,47 @@ WeekPattern? parseWeeks(
 
   // 1. "全周"之类的同义词。
   var explicitAll = false;
-  for (final word in _allSynonyms) {
-    if (s.contains(word)) {
-      explicitAll = true;
-      s = s.replaceAll(word, '');
+  if (s.contains(_synonymHint)) {
+    for (final word in _allSynonyms) {
+      if (s.contains(word)) {
+        explicitAll = true;
+        s = s.replaceAll(word, '');
+      }
     }
-  }
-  if (s == '全' || s == '整') {
-    explicitAll = true;
-    s = '';
+    if (s == '全' || s == '整') {
+      explicitAll = true;
+      s = '';
+    }
   }
 
   // 2. 排除与间隔子句必须在按逗号分词**之前**摘掉，因为它们自身含逗号。
   final excluded = <int>{};
-  s = s.replaceAllMapped(_exclusionClause, (m) {
-    for (final part in m.group(1)!.split(',')) {
-      excluded.addAll(_expandSimple(part, 1, _kExpansionCap));
-    }
-    return '';
-  });
+  if (s.contains('(')) {
+    s = s.replaceAllMapped(_exclusionClause, (m) {
+      for (final part in m.group(1)!.split(',')) {
+        excluded.addAll(_expandSimple(part, 1, _kExpansionCap));
+      }
+      return '';
+    });
+  }
 
   var interval = 1;
-  s = s.replaceAllMapped(_intervalClause, (m) {
-    final step = int.tryParse(m.group(1)!);
-    if (step != null && step > 1) interval = step;
-    return '';
-  });
+  if (s.contains('每')) {
+    s = s.replaceAllMapped(_intervalClause, (m) {
+      final step = int.tryParse(m.group(1)!);
+      if (step != null && step > 1) interval = step;
+      return '';
+    });
+  }
 
   // 3. 去掉装饰字。
   for (final unit in _weekUnits) {
     s = s.replaceAll(unit, '');
   }
   s = s.replaceAll('第', '');
-  s = s.replaceAll(RegExp(r'[Ww]$'), '');
+  s = s.replaceAll(_trailingW, '');
   // 排除/间隔子句的括号已被消费，剩下的括号只是单双周标记的外壳。
-  s = s.replaceAll(RegExp(r'[()\[\]{}]'), '');
+  s = s.replaceAll(_bracketChars, '');
   if (s.isEmpty && !explicitAll) return null;
 
   // 4. 逐子句解析。单双周是**每个子句独立**的。
@@ -229,7 +253,7 @@ WeekPattern? parseWeeks(
 bool looksLikeWeeks(String? raw) {
   if (raw == null) return false;
   var s = normalizeForParsing(raw);
-  if (s.isEmpty) return false;
+  if (!_weekVocabulary.hasMatch(s)) return false;
   for (final unit in _weekUnits) {
     s = s.replaceAll(unit, '');
   }
@@ -238,9 +262,8 @@ bool looksLikeWeeks(String? raw) {
     s = s.replaceAll(word, '');
   }
   s = s.replaceAll('单', '').replaceAll('双', '');
-  s = s.replaceAll(RegExp(r'[()\[\]{}]'), '');
-  if (s.isEmpty) return false;
-  return RegExp(r'^[\d,\-]+$').hasMatch(s);
+  s = s.replaceAll(_bracketChars, '');
+  return _weekBody.hasMatch(s);
 }
 
 /// 把 `[1,2,3,5,6]` 压成 `1-3,5-6`。

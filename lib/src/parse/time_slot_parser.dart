@@ -41,6 +41,8 @@ List<TimeSlot> parseTimeSlots(
   final byNumber = <int, TimeSlot>{};
 
   for (final cell in table.querySelectorAll(cellSelector)) {
+    // 时间区间必含冒号；绝大多数课程格没有，不必为它们再清洗一遍文本。
+    if (!_containsColon(cell)) continue;
     final lines = extractCellLines(cell, keepWideGaps: false);
     if (lines.isEmpty) continue;
     final text = lines.join(' ');
@@ -64,6 +66,14 @@ List<TimeSlot> parseTimeSlots(
 
   final slots = byNumber.values.toList()..sort((a, b) => a.number.compareTo(b.number));
   return slots;
+}
+
+bool _containsColon(Node node) {
+  if (node is Text) return node.text.contains(':');
+  for (final child in node.nodes) {
+    if (_containsColon(child)) return true;
+  }
+  return false;
 }
 
 int? _sectionNumber(Element cell, String text, List<RegExp> idPatterns, int maxSection) {

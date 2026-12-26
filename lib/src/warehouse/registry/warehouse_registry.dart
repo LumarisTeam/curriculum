@@ -13,11 +13,27 @@ class WarehouseRegistry {
   /// 底层索引。
   final WarehouseCatalog catalog;
 
+  // 索引不可变，排序与小写化各做一次即可；搜索框每次按键都会走到这里。
+  late final List<WarehouseSchool> _sortedVisible = _sorted(catalog.visibleSchools);
+  late final List<WarehouseSchool> _sortedAll = _sorted(catalog.schools);
+  late final List<List<String>> _searchFields = <List<String>>[
+    for (final school in _sortedVisible)
+      <String>[
+        school.name.toLowerCase(),
+        school.initial.toLowerCase(),
+        school.id.toLowerCase(),
+        for (final adapter in school.adapters) ...<String>[
+          adapter.adapterName.toLowerCase(),
+          adapter.adapterId.toLowerCase(),
+        ],
+      ],
+  ];
+
   /// 全部学校条目，保持索引原始顺序。
   List<WarehouseSchool> get schools => catalog.schools;
 
   /// App 学校列表会展示的条目，按「首字母 + 名称」排序。
-  List<WarehouseSchool> get visibleSchools => _sorted(catalog.visibleSchools);
+  List<WarehouseSchool> get visibleSchools => _sortedVisible;
 
   /// 适配器总数。
   int get adapterCount => catalog.adapterCount;
@@ -44,11 +60,12 @@ class WarehouseRegistry {
   ///
   /// 只要学校下有任意一个该类别适配器就会命中，因此一个学校可能同时出现在
   /// 「本科」和「研究生」两个筛选结果里。
-  List<WarehouseSchool> byCategory(WarehouseCategory category) => _sorted(
-    catalog.visibleSchools.where(
-      (school) => school.adapters.any((adapter) => adapter.category == category),
-    ),
-  );
+  List<WarehouseSchool> byCategory(WarehouseCategory category) =>
+      List<WarehouseSchool>.unmodifiable(
+        _sortedVisible.where(
+          (school) => school.adapters.any((adapter) => adapter.category == category),
+        ),
+      );
 
   /// 搜索学校。
   ///
@@ -58,36 +75,26 @@ class WarehouseRegistry {
     final needle = query.trim().toLowerCase();
     if (needle.isEmpty) return visibleSchools;
 
-    return _sorted(
-      catalog.visibleSchools.where((school) {
-        if (school.name.toLowerCase().contains(needle)) return true;
-        if (school.initial.toLowerCase().contains(needle)) return true;
-        if (school.id.toLowerCase().contains(needle)) return true;
-        return school.adapters.any(
-          (adapter) =>
-              adapter.adapterName.toLowerCase().contains(needle) ||
-              adapter.adapterId.toLowerCase().contains(needle),
-        );
-      }),
-    );
+    return List<WarehouseSchool>.unmodifiable(<WarehouseSchool>[
+      for (var i = 0; i < _sortedVisible.length; i++)
+        if (_searchFields[i].any((field) => field.contains(needle))) _sortedVisible[i],
+    ]);
   }
 
   /// 返回按「首字母 + 名称」排序的学校列表。
   ///
   /// [visibleOnly] 为 false 时连未知类别的条目也返回，便于诊断页展示完整索引。
   List<WarehouseSchool> sortedSchools({bool visibleOnly = true}) =>
-      _sorted(visibleOnly ? catalog.visibleSchools : catalog.schools);
+      visibleOnly ? _sortedVisible : _sortedAll;
 
   static List<WarehouseSchool> _sorted(Iterable<WarehouseSchool> schools) {
-    final list = List<WarehouseSchool>.of(schools);
-    list.sort(_compare);
-    return List<WarehouseSchool>.unmodifiable(list);
-  }
-
-  static int _compare(WarehouseSchool a, WarehouseSchool b) {
-    final keyA = '${a.initial.toUpperCase()}${a.name}';
-    final keyB = '${b.initial.toUpperCase()}${b.name}';
-    final byKey = keyA.compareTo(keyB);
-    return byKey != 0 ? byKey : a.id.compareTo(b.id);
+    final keyed = <(String, WarehouseSchool)>[
+      for (final school in schools) ('${school.initial.toUpperCase()}${school.name}', school),
+    ];
+    keyed.sort((a, b) {
+      final byKey = a.$1.compareTo(b.$1);
+      return byKey != 0 ? byKey : a.$2.id.compareTo(b.$2.id);
+    });
+    return List<WarehouseSchool>.unmodifiable(keyed.map((entry) => entry.$2));
   }
 }

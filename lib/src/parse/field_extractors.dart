@@ -115,25 +115,34 @@ class Heuristics {
     final t = line.trim();
     if (t.isEmpty) return 0;
 
+    // 首尾字符足以排除大部分正则，而这里是逐行、逐字段调用的热点。
+    final first = t.codeUnitAt(0);
+    final endsWithDigit = _isAsciiDigit(t.codeUnitAt(t.length - 1));
+    final isWeek =
+        (_isAsciiDigit(first) || first == _ordinal || first == _comma || first == _hyphen) &&
+        weekWithUnit.hasMatch(t);
+    bool isSection() => (t.endsWith('节') || t.endsWith('节课')) && sectionWithUnit.hasMatch(t);
+    bool isRoomCode() =>
+        endsWithDigit && (positionBareCode.hasMatch(t) || positionChineseRoom.hasMatch(t));
+
     switch (field) {
       case CourseField.weeks:
-        if (weekWithUnit.hasMatch(t)) return 1;
+        if (isWeek) return 1;
         // 裸 `1-2` 在节次与周次之间是真正歧义的，只有带区间时才给半分。
         if (weekBare.hasMatch(t) && t.contains('-') && looksLikeWeeks(t)) {
           return 0.55;
         }
         return 0;
       case CourseField.sections:
-        if (weekWithUnit.hasMatch(t)) return 0;
-        if (sectionWithUnit.hasMatch(t)) return 1;
+        if (isWeek) return 0;
+        if (isSection()) return 1;
         // `1-2` 既能当节次也能当周次，所以只给半分——周次的裸区间是 0.55，
         // 两者放在一起时周次胜出。
-        if (sectionBare.hasMatch(t)) return 0.5;
+        if (endsWithDigit && sectionBare.hasMatch(t)) return 0.5;
         return 0;
       case CourseField.position:
         if (positionWithKeyword.hasMatch(t)) return 0.9;
-        if (positionBareCode.hasMatch(t)) return 0.7;
-        if (positionChineseRoom.hasMatch(t)) return 0.7;
+        if (isRoomCode()) return 0.7;
         return 0;
       case CourseField.teacher:
         if (!teacherName.hasMatch(t)) return 0;
@@ -144,18 +153,20 @@ class Heuristics {
       case CourseField.name:
         // 名称是最不具辨识度的字段：任何既不像时间、也不像地点、也不像人名的
         // 非空行都可能是它。
-        if (weekWithUnit.hasMatch(t) || sectionWithUnit.hasMatch(t)) return 0;
-        if (positionWithKeyword.hasMatch(t) ||
-            positionBareCode.hasMatch(t) ||
-            positionChineseRoom.hasMatch(t)) {
-          return 0;
-        }
+        if (isWeek || isSection()) return 0;
+        if (positionWithKeyword.hasMatch(t) || isRoomCode()) return 0;
         if (score(t, CourseField.teacher) >= 0.6) return 0;
         return t.length >= 2 ? 0.4 : 0;
       case CourseField.ignore:
         return 0;
     }
   }
+
+  static const int _ordinal = 0x7B2C; // 第
+  static const int _comma = 0x2C;
+  static const int _hyphen = 0x2D;
+
+  static bool _isAsciiDigit(int unit) => unit >= 0x30 && unit <= 0x39;
 
   /// 清洗课程名：去掉装饰符号、折叠空白。
   String normalizeCourseName(String raw) =>

@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `benchmark/curriculum_benchmark.dart`：解析与索引热路径的基准。
+
+### Changed
+
+- `buildWarehouseAdapterStartScript` / `WarehouseImportSession.startScript` 对齐拾光
+  课程表 2.2.0 的 `wrapAdapterScript`：适配器在 IIFE 沙箱内执行，同步异常以 toast
+  提示，`showPrompt` 的校验函数自动提升到 `window`。返回值不再等于脚本原文。
+- 索引快照更新到 `TIME_20261226103625_382`（293 个条目、324 个适配器）。
+- 适配仓库地址更新为 `ShiGuangSchedule/shiguang_warehouse`。
+
+### Performance
+
+- `WarehouseCatalog` 的 id 查找改为惰性哈希表；`WarehouseRegistry` 的排序与搜索
+  字段只计算一次。
+- HTML 解析：作息抽取跳过不含时间的单元格，文本归一化改为单遍扫描，并减少
+  周次解析与字段打分中的正则匹配。解析结果不变。
+
 ## [0.2.0] - 2026-10-31
 
 ### Added

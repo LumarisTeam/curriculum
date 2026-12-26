@@ -118,6 +118,8 @@ class _PredicateTable implements TableLocator {
   String describe() => description ?? '自定义谓词';
 }
 
+final RegExp _whitespaceRun = RegExp(r'\s+');
+
 /// 生成一个简短的、可读的元素路径，形如 `div.course-item[3]`。
 ///
 /// 用于诊断信息里定位出问题的元素——比报一个坐标有用得多。
@@ -128,7 +130,7 @@ String elementPath(Element element) {
   final classes = element.attributes['class'];
   final suffix = StringBuffer(tag);
   if (classes != null && classes.trim().isNotEmpty) {
-    final first = classes.trim().split(RegExp(r'\s+')).first;
+    final first = classes.trim().split(_whitespaceRun).first;
     suffix.write('.$first');
   }
   final parent = element.parent;

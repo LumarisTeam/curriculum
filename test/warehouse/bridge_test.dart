@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:curriculum/warehouse.dart';
 import 'package:test/test.dart';
@@ -109,7 +110,83 @@ void main() {
       expect(script, startsWith('window.currentTableId = "table_1";\n'));
       expect(script, contains('console.log("adapter");'));
 
-      expect(buildWarehouseAdapterStartScript('console.log(1);'), 'console.log(1);');
+      expect(
+        buildWarehouseAdapterStartScript('console.log(1);'),
+        isNot(contains('currentTableId')),
+      );
     });
   });
+
+  group('启动脚本运行行为', () {
+    test('顶层声明不泄漏到全局', () {
+      expect(
+        _runInPage(<String>['const a = 1; function f() {}'], 'typeof a + typeof f'),
+        'undefinedundefined',
+      );
+    });
+
+    test('function 与 const 校验函数都会提升到 window', () {
+      const source = '''
+function byFunction(v) { return v ? false : "必填"; }
+const byConst = (v) => v ? false : "必填";
+window.shiguangBridgePromise.showPrompt("t", "", "", "byFunction");
+window.shiguangBridgePromise.showPrompt("t", "", "", "byConst");
+''';
+      expect(_runInPage(<String>[source], 'window.byFunction("") + window.byConst("")'), '必填必填');
+    });
+
+    test('重复导入时使用最新脚本的校验函数，且只弹一次', () {
+      String source(int version) =>
+          'function check() { return "v$version"; }\n'
+          'window.shiguangBridgePromise.showPrompt("t", "", "", "check");';
+      expect(_runInPage(<String>[source(1), source(2)], 'window.check() + sent.length'), 'v22');
+    });
+
+    test('同步异常与缺失的校验函数以 toast 提示', () {
+      expect(
+        _runInPage(<String>['throw new Error("坏了")'], 'sent.join()'),
+        allOf(contains('showToast'), contains('坏了')),
+      );
+      expect(
+        _runInPage(<String>[
+          'window.shiguangBridgePromise.showPrompt("t", "", "", "missing"); // 尾部注释',
+        ], 'sent.join()'),
+        allOf(contains('missing'), contains('showPrompt')),
+      );
+    });
+  }, skip: _hasNode ? false : '需要 node');
+}
+
+final bool _hasNode = () {
+  try {
+    return Process.runSync('node', <String>['--version']).exitCode == 0;
+  } on ProcessException {
+    return false;
+  }
+}();
+
+/// 在 node 里模拟页面：注入 shim，依次执行适配器脚本，返回 [expression] 的值。
+///
+/// `sent` 是页面发往宿主的原始消息列表。
+String _runInPage(List<String> sources, String expression) {
+  final program = <String>[
+    'const vm = require("vm"); const sent = [];',
+    'const page = { sent, console: { warn() {}, error() {} },',
+    '  $kWarehouseBridgeChannel: { postMessage: (m) => sent.push(m) } };',
+    'page.window = page; vm.createContext(page);',
+    for (final script in <String>[
+      buildWarehouseBridgeShim(),
+      for (final source in sources) buildWarehouseAdapterStartScript(source),
+    ])
+      'vm.runInContext(${jsonEncode(script)}, page);',
+    'process.stdout.write(String(vm.runInContext(${jsonEncode(expression)}, page)));',
+  ].join('\n');
+  final result = Process.runSync(
+    'node',
+    <String>['-e', program],
+    stdoutEncoding: utf8,
+    stderrEncoding: utf8,
+  );
+  expect(result.exitCode, 0, reason: '${result.stderr}');
+  return result.stdout as String;
 }

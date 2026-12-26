@@ -240,8 +240,10 @@ int? _asInt(Object? value) {
   return null;
 }
 
+final RegExp _clockTime = RegExp(r'^(\d{1,2}):(\d{2})$');
+
 bool _isClockTime(String value) {
-  final match = RegExp(r'^(\d{1,2}):(\d{2})$').firstMatch(value.trim());
+  final match = _clockTime.firstMatch(value.trim());
   if (match == null) return false;
   final hour = int.parse(match.group(1)!);
   final minute = int.parse(match.group(2)!);

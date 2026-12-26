@@ -12,14 +12,14 @@ void main() {
   });
 
   test('可见学校数量与索引一致', () {
-    expect(registry.schools, hasLength(271));
-    expect(registry.visibleSchools, hasLength(271));
-    expect(registry.adapterCount, 300);
+    expect(registry.schools, hasLength(293));
+    expect(registry.visibleSchools, hasLength(292));
+    expect(registry.adapterCount, 324);
   });
 
   test('按类别筛选', () {
     expect(registry.byCategory(WarehouseCategory.generalTool), hasLength(5));
-    expect(registry.byCategory(WarehouseCategory.bachelorAndAssociate), hasLength(260));
+    expect(registry.byCategory(WarehouseCategory.bachelorAndAssociate), hasLength(281));
     expect(registry.byCategory(WarehouseCategory.postgraduate), hasLength(16));
   });
 
@@ -28,13 +28,13 @@ void main() {
     expect(registry.search('cqu').map((s) => s.id), contains('CQU'));
     expect(registry.search('XAUAT').map((s) => s.id), contains('XAUAT'));
     expect(registry.search('西安建筑科技大学').map((s) => s.id), contains('XAUAT'));
-    expect(registry.search('   '), hasLength(271));
+    expect(registry.search('   '), hasLength(292));
   });
 
   test('多适配器学校保留全部适配器', () {
     final gdou = registry.schoolById('GDOU');
     expect(gdou, isNotNull);
-    expect(registry.adaptersForSchool('GDOU'), hasLength(4));
+    expect(registry.adaptersForSchool('GDOU'), hasLength(3));
     expect(registry.preferredAdapter('GDOU')!.adapterId, 'GDOU_01');
   });
 

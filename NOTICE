@@ -3,7 +3,7 @@ bridge shim used by the Shiguang timetable ecosystem.
 
 Those parts are derived from:
 
-- shiguang_warehouse — https://github.com/XingHeYuZhuan/shiguang_warehouse
+- shiguang_warehouse — https://github.com/ShiGuangSchedule/shiguang_warehouse
 - shiguangschedule — https://github.com/XingHeYuZhuan/shiguangschedule
 
 Copyright (c) 2025 星河欲转

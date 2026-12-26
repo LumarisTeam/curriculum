@@ -134,11 +134,14 @@ bool isBlankCell(Iterable<String> lines, [List<String> blankTokens = kDefaultBla
 
 void _walk(Node node, StringBuffer out, bool keepSourceNewlines) {
   if (node is Text) {
-    out.write(
-      keepSourceNewlines
-          ? node.text.replaceAll(_sourceLineBreak, '\n').replaceAll('\t', ' ')
-          : node.text.replaceAll(_sourceWhitespace, ' '),
-    );
+    final text = node.text;
+    if (!_hasSourceWhitespace(text)) {
+      out.write(text);
+    } else if (keepSourceNewlines) {
+      out.write(text.replaceAll(_sourceLineBreak, '\n').replaceAll('\t', ' '));
+    } else {
+      out.write(text.replaceAll(_sourceWhitespace, ' '));
+    }
     return;
   }
   if (node is! Element) return; // 注释、DOCTYPE 等一律忽略。
@@ -156,8 +159,17 @@ void _walk(Node node, StringBuffer out, bool keepSourceNewlines) {
   if (isBlock) out.write('\n');
 }
 
+/// 是否含 `\t`、`\n` 或 `\r`；多数文本节点没有，可以跳过正则替换。
+bool _hasSourceWhitespace(String text) {
+  for (var i = 0; i < text.length; i++) {
+    final unit = text.codeUnitAt(i);
+    if (unit == 0x09 || unit == 0x0A || unit == 0x0D) return true;
+  }
+  return false;
+}
+
 String _cleanLine(String raw, bool keepWideGaps) {
   final trimmed = normalizeWhitespace(raw).trim();
-  if (trimmed.isEmpty) return '';
+  if (!trimmed.contains('  ')) return trimmed;
   return trimmed.replaceAll(_wideGap, keepWideGaps ? kFieldSeparator : ' ');
 }

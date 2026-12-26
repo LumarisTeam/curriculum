@@ -163,8 +163,17 @@ class Course {
 
   static List<int> _normalizeWeeks(Iterable<int> weeks) {
     if (weeks.isEmpty) return const <int>[];
-    final sorted = weeks.toSet().toList()..sort();
-    return List<int>.unmodifiable(sorted);
+    final list = List<int>.unmodifiable(weeks);
+    // 解析器与绝大多数适配器给出的周次本就严格递增，不必再去重排序。
+    if (_isStrictlyAscending(list)) return list;
+    return List<int>.unmodifiable(list.toSet().toList()..sort());
+  }
+
+  static bool _isStrictlyAscending(List<int> values) {
+    for (var i = 1; i < values.length; i++) {
+      if (values[i] <= values[i - 1]) return false;
+    }
+    return true;
   }
 
   @override

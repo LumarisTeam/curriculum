@@ -48,7 +48,7 @@ dart run example/main.dart 你的课表.html --json
 ## 接入 JS 适配仓库（warehouse 入口）
 
 除了内置的 Dart HTML 适配器，本包还提供 `package:curriculum/warehouse.dart`，
-用于接入拾光的 JS 适配仓库 [`shiguang_warehouse`](https://github.com/XingHeYuZhuan/shiguang_warehouse)。
+用于接入拾光的 JS 适配仓库 [`shiguang_warehouse`](https://github.com/ShiGuangSchedule/shiguang_warehouse)。
 它覆盖索引解析、学校/适配器模型、搜索、Bridge 协议与导入会话状态机，但不执行
 JavaScript——WebView、Cookie、文件与网络仍由宿主负责。
 

@@ -26,7 +26,8 @@ void main() {
   test('注入脚本与 shim', () {
     expect(session.bootstrapScript, contains('window.shiguangBridgePromise'));
     expect(session.bootstrapScript, contains('shiguangBridgeNative'));
-    expect(session.startScript, 'console.log("test");');
+    expect(session.startScript, contains('console.log("test");'));
+    expect(session.startScript, buildWarehouseAdapterStartScript(session.script.source));
   });
 
   test('完整导入序列产出 CourseImportResult', () async {
