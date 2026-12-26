@@ -71,6 +71,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 内置适配器 `XAUAT_01`（西安建筑科技大学），含两个端到端样本。
 - fixture 自动发现工具 `registerFixtureSuites()`。
 
-[Unreleased]: https://github.com/lijiajunply/curriculum/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/lijiajunply/curriculum/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/lijiajunply/curriculum/releases/tag/v0.1.0
+[Unreleased]: https://github.com/LumarisTeam/curriculum/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/LumarisTeam/curriculum/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/LumarisTeam/curriculum/releases/tag/v0.1.0
